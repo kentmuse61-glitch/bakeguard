@@ -6,7 +6,7 @@ services:
     runtime: node
     plan: free
     region: london            # closest Render region to Ghana
-    buildCommand: npm install  # installs better-sqlite3 (prebuilt binary — no compile step needed)
+    buildCommand: npm ci       # deterministic install from package-lock.json (better-sqlite3 prebuilt for Node 22)
     startCommand: node server.js
     autoDeploy: true
     healthCheckPath: /ping

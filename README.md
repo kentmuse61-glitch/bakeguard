@@ -4,6 +4,11 @@ A complete operations system for **HOPE Special Bread** (Mampong · Nkoranza · 
 
 **Built with Node.js + one native dependency (`better-sqlite3` for the SQL store).** Run `npm install` once, then `node server.js`.
 
+## 🆕 What's new in v1.2.4 — Render build compatibility
+
+- Pin the service to Node 22 (`>=22 <23`) so Render does not select Node 26 for `better-sqlite3@11.10.0` and attempt an incompatible native build.
+- Render Blueprint now uses `npm ci` and the committed `package-lock.json` for a deterministic install.
+
 ## 🆕 What's new in v1.2.3 — Mampong Truck 2 driver
 
 - Added **Daa Akwesi** (`0208151675`) as a Mampong (MAM) driver/sales sender for **Truck 2**. His number is normalized to Ghana international format and his reports are tagged to the `DAA AKWESI` driver record.
