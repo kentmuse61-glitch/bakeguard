@@ -17,7 +17,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let S = null, PL = [], curSite = 'MAM', pendingBody = null;
+let S = null, PL = [], curSite = 'MAM', pendingBody = null, DB = null, MSGS = [];
 const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 const flash = m => { const d = document.createElement('div'); d.className = 'bdg ok'; d.textContent = m; d.style.cssText = 'position:fixed;top:14px;right:14px;z-index:99;padding:8px 14px'; document.body.appendChild(d); setTimeout(() => d.remove(), 1400); };
@@ -40,11 +40,14 @@ const NET_FIELDS = [
   { k: 'debtDays', label: 'Debt alert (days)', type: 'number', step: 'any' },
   { k: 'debtEscalateDays', label: 'Debt escalate (days)', type: 'number', step: 'any' },
   { k: 'remGap', label: 'Remittance gap (%)', type: 'number', step: 'any' },
+  { k: 'crateSize', label: 'Crate size (loaves/crate)', type: 'number', step: 'any' },
+  { k: 'cratesPerPole', label: 'Crates per pole', type: 'number', step: 'any' },
 ];
 
 async function refresh() {
-  const [st, pl] = await Promise.all([api('/api/state'), api('/api/param-log?limit=10')]);
+  const [st, pl, dbs, msgs] = await Promise.all([api('/api/state'), api('/api/param-log?limit=10'), api('/api/db-stats'), api('/api/messages?limit=20')]);
   S = st; PL = (pl.log || []).slice().reverse();
+  DB = dbs; MSGS = (msgs.messages || []).slice().reverse();
   if (!S.params.sites[curSite]) curSite = Object.keys(S.params.sites)[0];
   render();
 }
@@ -114,13 +117,22 @@ function render() {
       <label class="field">Manager NKZ phone (9 PM nudges)<input type="text" id="wa-m-nkz" value="${esc(mgr.NKZ || '')}" placeholder="+233…"></label>
       <label class="field">Manager TCH phone (9 PM nudges)<input type="text" id="wa-m-tch" value="${esc(mgr.TCH || '')}" placeholder="+233…"></label>
     </div>
+    <div class="row" style="margin-top:12px;gap:18px;align-items:flex-start;flex-wrap:wrap">
+      <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="wa-imm" ${wa.immediateAlerts !== false ? 'checked' : ''}> Push CEO alerts immediately when a flagged event is reported</label>
+      <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="wa-immmgr" ${wa.immediateManagerAlerts !== false ? 'checked' : ''}> Also notify the site Manager immediately</label>
+    </div>
     <div class="row" style="margin-top:12px">
-      <label class="field">CEO phone (10 PM briefing + Sunday weekly)<input type="text" id="wa-ceo" value="${esc(wa.ceo || '')}" placeholder="+233…"></label>
+      <label class="field">CEO phone (10 PM briefing + Sunday weekly + live alerts)<input type="text" id="wa-ceo" value="${esc(wa.ceo || '')}" placeholder="+233…"></label>
       <button class="primary" id="save-wa">Save WhatsApp config</button>
       <span class="small">Webhook URL to register in Meta: <code>${origin}/webhook</code></span>
     </div>
     <div class="small" style="margin-top:10px">Setup: Meta developer portal → create app → WhatsApp product → configure this webhook → permanent token (System User) → paste above. Inbound texts hit the engine and get a reply; 9 PM nudges, 10 PM briefing and Sunday Weekly Review push automatically (Ghana = UTC).</div>
     <div class="small" style="margin-top:6px">🔒 Security: the token is stored <b>write-only</b> (never shown again — paste a new one to replace). Before connecting, set these <b>environment variables</b> in the Render dashboard (service → Environment): <code>WA_APP_SECRET</code> = your Meta <i>App Secret</i> (required — the webhook rejects all messages without it, and only <b>numbers configured above</b> are accepted), optionally <code>WA_VERIFY_TOKEN</code> instead of the field above.</div>
+  </div>
+
+  <h2>SQL database (SQLite · better-sqlite3)</h2>
+  <div class="card" id="sql-card">
+    <div class="small">Loading database stats…</div>
   </div>
 
   <h2>Demo data — DANGER ZONE</h2>
@@ -145,6 +157,7 @@ function render() {
   </div>`;
 
   $('#site-sel').onchange = e => { curSite = e.target.value; render(); };
+  if (DB) renderSqlCard();
 
   $('#save-params').onclick = async () => {
     const sitePatch = {};
@@ -177,6 +190,7 @@ function render() {
     const waBody = {
       phone_number_id: $('#wa-pn').value, verify_token: $('#wa-vt').value,
       ceo: $('#wa-ceo').value, managers: { MAM: $('#wa-m-mam').value, NKZ: $('#wa-m-nkz').value, TCH: $('#wa-m-tch').value },
+      immediateAlerts: $('#wa-imm').checked, immediateManagerAlerts: $('#wa-immmgr').checked,
     };
     const newTok = $('#wa-token').value.trim();
     if (newTok) waBody.token = newTok; // blank = keep the saved token (write-only field)
@@ -185,6 +199,19 @@ function render() {
   };
   $('#seed').onclick = async () => { if (confirm('Seed 7 days of demo history? This replaces current history.')) { await api('/api/demo'); await refresh(); } };
   $('#reset').onclick = async () => { if (confirm('Reset ALL production, trips, debt, stock and log history? Parameters are kept. This cannot be undone.')) { await api('/api/reset'); await refresh(); } };
+}
+
+function renderSqlCard() {
+  const c = document.getElementById('sql-card');
+  if (!c || !DB) return;
+  const rows = (MSGS || []).map(m => `<tr><td class="muted">${esc((m.ts || '').slice(0, 16).replace('T', ' '))}</td><td>${m.direction === 'inbound' ? '📥' : '📤'} ${esc(m.from_num || '')}</td><td>${esc((m.text || '').slice(0, 90))}${m.text && m.text.length > 90 ? '…' : ''}</td></tr>`).join('');
+  c.innerHTML = `<div class="row" style="gap:18px;flex-wrap:wrap">
+    <div><div class="small muted">Database file</div><div class="num" style="font-size:13px">${esc(DB.dbPath)}</div></div>
+    <div><div class="small muted">Messages stored</div><div class="num">${DB.messages} <span class="muted">(${DB.inbound} in / ${DB.outbound} out)</span></div></div>
+    <div><div class="small muted">Alerts stored</div><div class="num">${DB.alerts}</div></div>
+  </div>
+  <div class="small" style="margin-top:8px">Every inbound/outbound WhatsApp + dashboard message and every alert is mirrored into real SQL tables (<code>messages</code>, <code>alerts</code>) for robust, queryable history.</div>
+  ${rows ? `<table style="margin-top:10px"><tr><th>When</th><th>From</th><th>Message</th></tr>${rows}</table>` : '<div class="muted" style="margin-top:8px">No messages yet.</div>'}`;
 }
 
 function showConfirm(lines) {

@@ -4,7 +4,9 @@
       "price": 1.5,
       "debtDays": 3,
       "debtEscalateDays": 7,
-      "remGap": 0.5
+      "remGap": 0.5,
+      "crateSize": 14,
+      "cratesPerPole": 10
     },
     "drivers": {
       "KSI": "MAM",
@@ -16,7 +18,7 @@
       "MAM": {
         "name": "Mampong",
         "region": "Ashanti",
-        "yield": 100,
+        "yield": 144,
         "batch": 2,
         "session": 40,
         "price": 1.6,
@@ -29,7 +31,7 @@
       "NKZ": {
         "name": "Nkoranza",
         "region": "Bono East",
-        "yield": 100,
+        "yield": 144,
         "batch": 2,
         "session": 20,
         "price": 1.5,
@@ -42,7 +44,7 @@
       "TCH": {
         "name": "Techiman",
         "region": "Bono East",
-        "yield": 100,
+        "yield": 144,
         "batch": 2,
         "session": 20,
         "price": 1.5,
@@ -71,7 +73,9 @@
       "token": "",
       "verify_token": "",
       "managers": {},
-      "ceo": ""
+      "ceo": "",
+      "immediateAlerts": true,
+      "immediateManagerAlerts": true
     }
   }
 }

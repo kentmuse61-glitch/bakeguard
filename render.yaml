@@ -6,13 +6,18 @@ services:
     runtime: node
     plan: free
     region: london            # closest Render region to Ghana
-    buildCommand: ""          # zero dependencies — nothing to install
+    buildCommand: npm install  # installs better-sqlite3 (prebuilt binary — no compile step needed)
     startCommand: node server.js
     autoDeploy: true
     healthCheckPath: /ping
     envVars:
       - key: BAKEGUARD_ADMIN_PASS
-        value: hope2026       # CHANGE ME — password for /admin (owner dashboard stays public)
+        value: "CHANGE-ME-bakeguard-7Qx2mP9vLk3nR8tW"   # REPLACE with your own strong password (if left blank it is auto-generated + printed in logs)
+      - key: WA_APP_SECRET
+        sync: false           # Meta App Secret — REQUIRED for webhook signature verification. Set in Render → Environment.
+      - key: BAKEGUARD_DATA_DIR
+        sync: false           # Optional: leave unset to use the persistent disk below.
     # NOTE: data state auto-detects Render's persistent disk at /var/data when one is
     # attached (paid plan: service → Disks → Add new disk, mountPath /var/data, 1 GB).
     # On the free plan it uses ./data and re-seeds the demo on each cold start.
+    # WA_TOKEN and WA_PHONE_NUMBER_ID can be set here OR entered in /admin → WhatsApp.

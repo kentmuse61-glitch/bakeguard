@@ -1,8 +1,14 @@
 # 🛡️ BakeGuard Ops — HOPE Special Bread Virtual COO
 
-A complete, zero-dependency operations system for **HOPE Special Bread** (Mampong · Nkoranza · Techiman). It ingests WhatsApp-style messages from managers and drivers, runs the **Golden Rules** math engine (yield, variance, driver accountability, debt ageing, procurement, cross-check), keeps a full audit trail, and generates the exact **10:00 PM CEO briefing** in WhatsApp format.
+A complete operations system for **HOPE Special Bread** (Mampong · Nkoranza · Techiman). It ingests WhatsApp-style messages from managers and drivers, runs the **Golden Rules** math engine (yield, variance, driver accountability, debt ageing, procurement, cross-check), keeps a full audit trail, and generates the exact **10:00 PM CEO briefing** in WhatsApp format.
 
-**Built with plain Node.js — no npm packages to install or update.**
+**Built with Node.js + one native dependency (`better-sqlite3` for the SQL store).** Run `npm install` once, then `node server.js`.
+
+## 🆕 What's new in v1.1.0
+- **SQL database (`better-sqlite3`):** the full state is now stored in SQLite (ACID, crash-safe), and every inbound/outbound message + every alert is mirrored into real `messages` / `alerts` tables for robust, queryable history. See the **SQL database** panel in `/admin`.
+- **Real-time CEO/Manager alerts:** a flagged event (critical yield variance, driver shortage, low flour, overdue debt, cash-handling gap) now pings the CEO — and the site Manager — on WhatsApp **the moment it is reported**, not only at the 10 PM briefing. Toggle in `/admin` → WhatsApp.
+- **HOPE packing units:** yield is now **144 loaves per bag** (2 bags → 288 loaves), and production is tracked in **crates (14 loaves) and poles (10 crates = 140 loaves)** — all editable in `/admin`.
+- **No more default password:** if `BAKEGUARD_ADMIN_PASS` is unset, the server generates a random password and prints it to the logs (the old `hope2026` default is gone).
 
 ---
 
@@ -43,6 +49,7 @@ That's it. From then on:
 
 - Manager/driver texts your number → `POST /webhook` → same parser + Golden Rules engine as the dashboard → reply sent back on the same number via the Graph API (tested payload format).
 - Every inbound/outbound message is logged in the dashboard **Message Log**.
+- **Real-time CEO/Manager alerts:** when a manager/driver report triggers a flagged event (critical yield variance, driver shortage, low flour, overdue debt, cash-handling gap), the CEO — and the site Manager — is pinged on WhatsApp **immediately** (not only at 22:00). Toggle in `/admin` → WhatsApp.
 - **Scheduled jobs (built into the server, Ghana = UTC):**
   - **21:00** — silent-site nudge to the Manager phone numbers set in Settings (logged even without numbers)
   - **22:00** — Daily Briefing pushed to the CEO phone number (Settings)
@@ -208,6 +215,6 @@ Ambiguous numbers are **never guessed** — the robot asks which figure is which
 - **SSRF: no attack surface** — the only outbound request is the Meta Graph API with a pinned host (`graph.facebook.com`); no user-controlled URLs anywhere.
 - **CSRF: double-blocked** — `SameSite=Lax` cookie + same-origin `Origin` check on every browser `POST /api/*` (cross-origin → 403). Non-browser clients (curl/cron/WhatsApp) send no Origin and are admin-gated + rate-limited.
 
-**Residual risks (honest list):** the admin password default (`hope2026`) ships in code and `render.yaml` — set `BAKEGUARD_ADMIN_PASS` in the environment and treat the repo value as compromised-adjacent. Sessions live in memory, so a redeploy asks everyone to log in again (by design). Login brute force is limited per-IP; an attacker rotating many IPs is not covered at this scale (the password itself is the last line).
+**Residual risks (honest list):** the admin password is generated randomly at boot if `BAKEGUARD_ADMIN_PASS` is unset (printed to logs) — set a fixed, strong password in the environment for production and treat the Render value as sensitive. Sessions live in memory, so a redeploy asks everyone to log in again (by design). Login brute force is limited per-IP; an attacker rotating many IPs is not covered at this scale (the password itself is the last line).
 
 **Deploy checklist (Render):** set `WA_APP_SECRET` (Meta App Secret) and `BAKEGUARD_ADMIN_PASS`; optionally `WA_VERIFY_TOKEN`. Then enter the CEO + manager numbers in /admin **before** pointing the Meta webhook at the site — until then the webhook accepts nothing.

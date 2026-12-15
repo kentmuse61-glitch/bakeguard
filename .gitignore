@@ -9,3 +9,12 @@ dify/
 data/*backup*
 data/leads*
 leads.html
+
+# SQLite database files (created at runtime)
+*.db
+*.db-wal
+*.db-shm
+bakeguard.db
+data/*.db
+data/*.db-wal
+data/*.db-shm

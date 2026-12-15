@@ -1,5 +1,5 @@
 'use strict';
-// BakeGuard Ops — zero-dependency Node server: dashboard + engine API + WhatsApp webhook.
+// BakeGuard Ops — Node server: dashboard + engine API + WhatsApp webhook (SQLite-backed).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -10,6 +10,7 @@ const { ingest, computeSummary, runDataGapNudge } = require('./lib/rules');
 const { briefingText, weeklyReview, monthlyReview, yearlyReview } = require('./lib/reporter');
 const { seedDemo } = require('./lib/seed');
 const { radarAdvice } = require('./lib/market');
+const db = require('./lib/db');
 
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
@@ -52,10 +53,15 @@ function sameOriginOK(req, url) {
 // Dashboard, CEO view, /admin and all write endpoints sit behind one password.
 // Set BAKEGUARD_ADMIN_PASS in the environment. Sessions are random tokens
 // (never the password itself), stored in memory with a 30-day expiry.
-const ADMIN_PASS = process.env.BAKEGUARD_ADMIN_PASS || 'hope2026';
-if (!process.env.BAKEGUARD_ADMIN_PASS) {
-  console.warn('[security] WARNING: BAKEGUARD_ADMIN_PASS is not set — using the built-in default password. Set it in the environment.');
-}
+// Admin password: a fixed secret is strongly preferred. If none is set we generate a
+// RANDOM one for the session (printed to the console) so the app is NEVER reachable
+// with a known default like the old 'hope2026'.
+const ADMIN_PASS = process.env.BAKEGUARD_ADMIN_PASS || (() => {
+  const gen = crypto.randomBytes(18).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
+  console.warn('\n[security] BAKEGUARD_ADMIN_PASS is not set — generated a RANDOM admin password for this session:\n           ' + gen + '\n           Set BAKEGUARD_ADMIN_PASS as an environment variable to keep it stable across restarts.\n');
+  return gen;
+})();
+const ADMIN_PASS_SET = !!process.env.BAKEGUARD_ADMIN_PASS;
 const sessions = new Map(); // token -> expiry (ms)
 const SESSION_MS = 30 * 86400 * 1000;
 function issueSession() {
@@ -165,6 +171,47 @@ async function deliverWhatsApp(state, replies) {
   const sent = [];
   for (const r of replies) sent.push({ to: r.to, ...(await sendWhatsApp(state, r.to, r.text)) });
   return { configured: true, sent };
+}
+
+// Real-time CEO/Manager alert push: the moment an inbound report triggers a flagged
+// (critical) event, ping the CEO (and the site Manager) on WhatsApp immediately — not
+// only at the 10 PM briefing. Honours the opt-out flags in Settings → WhatsApp.
+async function pushImmediateAlerts(state, result) {
+  const wa = (state.config && state.config.whatsapp) || {};
+  if (wa.immediateAlerts === false) return null;
+  const events = (result && result.events) || [];
+  const flagged = events.filter(e => e && e.level === 'critical');
+  if (!flagged.length) return null;
+
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const lines = flagged.map(e => `🔴 ${e.title}${e.body ? '\n' + e.body : ''}`);
+  const text = `🚨 BakeGuard LIVE ALERT (${stamp} UTC)\n${lines.join('\n\n')}\n\n— auto-sent the moment this was reported. Full daily wrap at 10 PM.`;
+
+  state.log.unshift({
+    id: 'imm' + Date.now().toString(36),
+    date: todayStr(),
+    ts: new Date().toISOString(),
+    from: '⏰ Auto-alert',
+    text: '(immediate alert triggered by an inbound report)',
+    reply: text,
+    events: flagged.map(e => e.title),
+  });
+
+  const sent = [];
+  if (wa.ceo) {
+    const r = await sendWhatsApp(state, wa.ceo, text);
+    sent.push({ to: 'CEO', number: wa.ceo, ok: !!r.ok, error: r.error || r.reason });
+  }
+  const managers = wa.managers || {};
+  if (wa.immediateManagerAlerts !== false) {
+    for (const e of flagged) {
+      if (e.site && managers[e.site]) {
+        const r = await sendWhatsApp(state, managers[e.site], text);
+        sent.push({ to: 'Manager ' + e.site, number: managers[e.site], ok: !!r.ok, error: r.error || r.reason });
+      }
+    }
+  }
+  return sent;
 }
 
 // ---------------- scheduler: 9 PM nudge · 10 PM briefing · Sunday weekly ----
@@ -315,7 +362,9 @@ const server = http.createServer(async (req, res) => {
       const state = load();
       const result = ingest(state, { from: body.from || 'Manager', text: body.text || '' });
       save(state);
-      return sendJSON(res, 200, { reply: result.reply, events: result.events, summary: computeSummary(state) });
+      const immediate = await pushImmediateAlerts(state, result);
+      save(state);
+      return sendJSON(res, 200, { reply: result.reply, events: result.events, immediateAlerts: immediate, summary: computeSummary(state) });
     }
     if (req.method === 'GET' && p === '/api/briefing') {
       const state = load();
@@ -348,7 +397,7 @@ const server = http.createServer(async (req, res) => {
       };
       if (body.network) {
         const n = state.params.network;
-        for (const k of ['price', 'debtDays', 'debtEscalateDays', 'remGap']) {
+        for (const k of ['price', 'debtDays', 'debtEscalateDays', 'remGap', 'crateSize', 'cratesPerPole']) {
           if (body.network[k] !== undefined) {
             const oldV = n[k];
             n[k] = body.network[k] === '' || body.network[k] == null ? null : Number(body.network[k]);
@@ -392,8 +441,13 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.dryRun) return sendJSON(res, 200, { ok: true, dryRun: true, changes, lastChange: changes.length ? changes[changes.length - 1] : null });
       if (body.whatsapp) {
-        for (const k of ['phone_number_id', 'token', 'verify_token', 'ceo']) {
-          if (body.whatsapp[k] !== undefined) state.config.whatsapp[k] = String(body.whatsapp[k]).trim();
+        for (const k of ['phone_number_id', 'token', 'verify_token', 'ceo', 'immediateAlerts', 'immediateManagerAlerts']) {
+          if (body.whatsapp[k] !== undefined) {
+            const v = body.whatsapp[k];
+            state.config.whatsapp[k] = (k === 'immediateAlerts' || k === 'immediateManagerAlerts')
+              ? (v === true || v === 'true' || v === 'on' || v === 1)
+              : String(v).trim();
+          }
         }
         if (body.whatsapp.managers) {
           for (const k of ['MAM', 'NKZ', 'TCH']) {
@@ -411,6 +465,13 @@ const server = http.createServer(async (req, res) => {
       const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit')) || 10));
       const log = [...(state.paramLog || [])].slice(-limit).reverse();
       return sendJSON(res, 200, { log, total: (state.paramLog || []).length });
+    }
+    if (req.method === 'GET' && p === '/api/messages') {
+      const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit')) || 50));
+      return sendJSON(res, 200, { messages: db.getMessages(limit) });
+    }
+    if (req.method === 'GET' && p === '/api/db-stats') {
+      return sendJSON(res, 200, db.stats());
     }
     if (req.method === 'POST' && p === '/api/demo') {
       const state = seedDemo(load());
@@ -473,6 +534,7 @@ const server = http.createServer(async (req, res) => {
               continue;
             }
             const result = ingest(state, { from: 'WhatsApp ' + (msg.from || '?'), text: msg.text.body });
+            await pushImmediateAlerts(state, result);
             replies.push({ to: msg.from, text: result.reply });
           }
           // message status callbacks (delivered/read) — ack only
@@ -497,11 +559,13 @@ const server = http.createServer(async (req, res) => {
 // across redeploys; without a disk the seed is re-applied on each cold start.
 const { FILE: STATE_FILE, SEED_FILE } = require('./lib/store');
 try {
-  if (!fs.existsSync(STATE_FILE) && fs.existsSync(SEED_FILE)) {
+  if (!db.getStateDoc() && !fs.existsSync(STATE_FILE) && fs.existsSync(SEED_FILE)) {
     fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
     fs.copyFileSync(SEED_FILE, STATE_FILE);
     console.log('State file not found — seeded from data/state.seed.json');
   }
+  // Make SQLite the authoritative store at boot (populate from seed/file if empty).
+  if (!db.getStateDoc()) { save(load()); console.log('SQLite store initialised from current state.'); }
 } catch (e) { console.warn('state seed bootstrap skipped:', e.message); }
 
 server.listen(PORT, '0.0.0.0', () => {

@@ -1,8 +1,8 @@
 {
   "name": "bakeguard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "BakeGuard — HOPE Special Bread ops brain. Zero-dependency Node.js: dashboard, predictive engine, WhatsApp COO briefings.",
+  "description": "BakeGuard — HOPE Special Bread ops brain. Node.js: dashboard, predictive engine, real-time WhatsApp COO alerts, SQLite-backed storage.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -10,5 +10,8 @@
   "engines": {
     "node": ">=18"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "better-sqlite3": "^11.10.0"
+  }
 }

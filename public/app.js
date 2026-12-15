@@ -105,7 +105,7 @@ function rDash() {
   const cards = rBanners() + `
   <div class="cards">
     <div class="card"><div class="lbl">Production today</div><div class="val">${fmt(s.net.actual)}<span class="muted" style="font-size:14px"> / ${fmt(s.net.expected)}</span></div>
-      <div class="sub">loaves baked · variance <span>${s.net.status === 'critical' ? '🚨' : s.net.status === 'minor' ? '⚠️' : '✅'} ${pctSign(-s.net.variancePct)}</span></div></div>
+      <div class="sub">loaves baked · ≈ ${s.net.poles != null ? fmt(s.net.poles) : '?'} poles (${s.net.crates != null ? fmt(s.net.crates) : '?'} crates) · variance <span>${s.net.status === 'critical' ? '🚨' : s.net.status === 'minor' ? '⚠️' : '✅'} ${pctSign(-s.net.variancePct)}</span></div></div>
     <div class="card"><div class="lbl">Revenue today (cash)</div><div class="val">${ghs(s.price != null ? s.cashLoaves * s.price : null)}</div>
       <div class="sub">${s.price != null ? fmt(s.cashLoaves) + ' loaves cashed × GHS ' + s.price.toFixed(2) : 'set PRICE to convert'}</div></div>
     <div class="card"><div class="lbl">Kiosk debt outstanding</div><div class="val">${ghs(s.debtTotal)}</div>
@@ -133,6 +133,7 @@ function rDash() {
         <tr><td class="muted">Sessions</td><td class="num">${site.sessions.length}</td></tr>
         <tr><td class="muted">Flour stock</td><td class="num">${site.stock == null ? '?' : site.stock + ' bags'} ${site.low ? '🚨' : ''}</td></tr>
         <tr><td class="muted">Cover</td><td class="num">${cover}</td></tr>
+        <tr><td class="muted">Packed</td><td class="num">${site.loaves ? Number(site.crates).toFixed(1) + ' crates · ' + Number(site.poles).toFixed(2) + ' poles' : '—'}</td></tr>
       </table>
     </div>`;
   }).join('')}</div>`;
