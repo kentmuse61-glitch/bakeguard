@@ -4,6 +4,16 @@ A complete operations system for **HOPE Special Bread** (Mampong · Nkoranza · 
 
 **Built with Node.js + one native dependency (`better-sqlite3` for the SQL store).** Run `npm install` once, then `node server.js`.
 
+## 🆕 What's new in v1.2.0 — "HOPE Bakery by Badu"
+
+- **Brand:** full **HOPE Bakery by Badu** identity in wine + orange + warm white across the dashboard, app, admin, CEO view and WhatsApp briefings.
+- **Price = 8 GHS/loaf** set as the network default (still editable per site via `PRICE`).
+- **Multi-ingredient inventory + CEO restock alerts:** flour, sugar, yeast, salt, vegetable oil and packaging each carry their own per-site stock, reorder and critical levels. Any ingredient below its reorder level joins the CEO restock list; at/under the critical level it is flagged 🚨 and pushed to the CEO immediately. Report with `STOCK MAM SUGAR 5` or in plain English — *"we have 12 bags of sugar at Nkoranza"*, *"5 kg salt left at Techiman"*.
+- **Offline Supply Map:** a new 🗺️ tab renders the operating region (Ashanti — Mampong; Bono East — Nkoranza & Techiman) as a self-contained inline SVG with live low-stock pins — no external map tiles, works fully offline.
+- **Smarter natural-English brain:** the parser now understands many more phrasings while still never guessing ambiguous numbers — e.g. *"we have 12 bags of sugar"*, *"5 kg salt left at Techiman"*, *"KAN took 1000, 800 cash, 200 credit"*, *"KAN transferred 3300 cedis"*, *"Adu kiosk owes 300"*, *"the scale was faulty at S2 Mampong"*.
+
+---
+
 ## 🆕 What's new in v1.1.0
 - **SQL database (`better-sqlite3`):** the full state is now stored in SQLite (ACID, crash-safe), and every inbound/outbound message + every alert is mirrored into real `messages` / `alerts` tables for robust, queryable history. See the **SQL database** panel in `/admin`.
 - **Real-time CEO/Manager alerts:** a flagged event (critical yield variance, driver shortage, low flour, overdue debt, cash-handling gap) now pings the CEO — and the site Manager — on WhatsApp **the moment it is reported**, not only at the 10 PM briefing. Toggle in `/admin` → WhatsApp.
