@@ -12,7 +12,7 @@ services:
     healthCheckPath: /ping
     envVars:
       - key: BAKEGUARD_ADMIN_PASS
-        value: "CHANGE-ME-bakeguard-7Qx2mP9vLk3nR8tW"   # REPLACE with your own strong password (if left blank it is auto-generated + printed in logs)
+        value: "hope2027"   # Bootstrap password; replace with a unique strong secret in Render → Environment.
       - key: WA_APP_SECRET
         sync: false           # Meta App Secret — REQUIRED for webhook signature verification. Set in Render → Environment.
       - key: BAKEGUARD_DATA_DIR

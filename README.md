@@ -4,6 +4,10 @@ A complete operations system for **HOPE Special Bread** (Mampong · Nkoranza · 
 
 **Built with Node.js + one native dependency (`better-sqlite3` for the SQL store).** Run `npm install` once, then `node server.js`.
 
+## 🆕 What's new in v1.2.5 — first-login password
+
+- When `BAKEGUARD_ADMIN_PASS` is unset, the built-in bootstrap password is `hope2027`. This single password gates Dashboard, CEO, Admin, and protected APIs; set a unique secret in Render after first access.
+
 ## 🆕 What's new in v1.2.4 — Render build compatibility
 
 - Pin the service to Node 22 (`>=22 <23`) so Render does not select Node 26 for `better-sqlite3@11.10.0` and attempt an incompatible native build.
@@ -34,7 +38,7 @@ A complete operations system for **HOPE Special Bread** (Mampong · Nkoranza · 
 - **SQL database (`better-sqlite3`):** the full state is now stored in SQLite (ACID, crash-safe), and every inbound/outbound message + every alert is mirrored into real `messages` / `alerts` tables for robust, queryable history. See the **SQL database** panel in `/admin`.
 - **Real-time CEO/Manager alerts:** a flagged event (critical yield variance, driver shortage, low flour, overdue debt, cash-handling gap) now pings the CEO — and the site Manager — on WhatsApp **the moment it is reported**, not only at the 10 PM briefing. Toggle in `/admin` → WhatsApp.
 - **HOPE packing units:** yield is now **144 loaves per bag** (2 bags → 288 loaves), and production is tracked in **crates (14 loaves) and poles (10 crates = 140 loaves)** — all editable in `/admin`.
-- **No more default password:** if `BAKEGUARD_ADMIN_PASS` is unset, the server generates a random password and prints it to the logs (the old `hope2026` default is gone).
+- **Password fallback:** `BAKEGUARD_ADMIN_PASS` is preferred; if unset, the built-in first-login fallback is `hope2027`. Replace it with a unique strong secret in Render after first access.
 
 ---
 
@@ -241,6 +245,6 @@ Ambiguous numbers are **never guessed** — the robot asks which figure is which
 - **SSRF: no attack surface** — the only outbound request is the Meta Graph API with a pinned host (`graph.facebook.com`); no user-controlled URLs anywhere.
 - **CSRF: double-blocked** — `SameSite=Lax` cookie + same-origin `Origin` check on every browser `POST /api/*` (cross-origin → 403). Non-browser clients (curl/cron/WhatsApp) send no Origin and are admin-gated + rate-limited.
 
-**Residual risks (honest list):** the admin password is generated randomly at boot if `BAKEGUARD_ADMIN_PASS` is unset (printed to logs) — set a fixed, strong password in the environment for production and treat the Render value as sensitive. Sessions live in memory, so a redeploy asks everyone to log in again (by design). Login brute force is limited per-IP; an attacker rotating many IPs is not covered at this scale (the password itself is the last line).
+**Residual risks (honest list):** if `BAKEGUARD_ADMIN_PASS` is unset, the built-in bootstrap password is `hope2027`; this is weak and visible in the repository, so replace it with a unique strong Render environment value before production. Sessions live in memory, so a redeploy asks everyone to log in again (by design). Login brute force is limited per-IP; an attacker rotating many IPs is not covered at this scale (the password itself is the last line).
 
 **Deploy checklist (Render):** set `WA_APP_SECRET` (Meta App Secret) and `BAKEGUARD_ADMIN_PASS`; optionally `WA_VERIFY_TOKEN`. Then enter the CEO + manager numbers in /admin **before** pointing the Meta webhook at the site — until then the webhook accepts nothing.

@@ -61,15 +61,13 @@ function sameOriginOK(req, url) {
 // Dashboard, CEO view, /admin and all write endpoints sit behind one password.
 // Set BAKEGUARD_ADMIN_PASS in the environment. Sessions are random tokens
 // (never the password itself), stored in memory with a 30-day expiry.
-// Admin password: a fixed secret is strongly preferred. If none is set we generate a
-// RANDOM one for the session (printed to the console) so the app is NEVER reachable
-// with a known default like the old 'hope2026'.
-const ADMIN_PASS = process.env.BAKEGUARD_ADMIN_PASS || (() => {
-  const gen = crypto.randomBytes(18).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
-  console.warn('\n[security] BAKEGUARD_ADMIN_PASS is not set — generated a RANDOM admin password for this session:\n           ' + gen + '\n           Set BAKEGUARD_ADMIN_PASS as an environment variable to keep it stable across restarts.\n');
-  return gen;
-})();
-const ADMIN_PASS_SET = !!process.env.BAKEGUARD_ADMIN_PASS;
+// One password gates the dashboard, CEO view, admin area, and protected APIs.
+// Prefer a unique BAKEGUARD_ADMIN_PASS environment variable; the built-in
+// bootstrap fallback is intentionally simple for first access and must be changed.
+const ADMIN_PASS = process.env.BAKEGUARD_ADMIN_PASS || 'hope2027';
+if (!process.env.BAKEGUARD_ADMIN_PASS) {
+  console.warn('[security] BAKEGUARD_ADMIN_PASS is unset; using the built-in bootstrap password. Set a strong Render environment variable.');
+}
 const sessions = new Map(); // token -> expiry (ms)
 const SESSION_MS = 30 * 86400 * 1000;
 function issueSession() {

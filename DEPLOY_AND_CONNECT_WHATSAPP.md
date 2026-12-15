@@ -1,6 +1,6 @@
 # Deploy BakeGuard & Connect WhatsApp (HOPE Special Bread)
 
-This guide takes the upgraded BakeGuard (v1.1.0) from this repo to a **live, WhatsApp-connected
+This guide takes the upgraded BakeGuard (v1.2.5) from this repo to a **live, WhatsApp-connected
 ops system** for HOPE Special Bread (Mampong · Nkoranza · Techiman). The WhatsApp webhook and
 reply engine are already coded — you only connect a Meta Business number and point it at the
 running server.
@@ -16,9 +16,9 @@ running server.
 1. In Render → **New → Blueprint**.
 2. Connect the `kentmuse61-glitch/bakeguard` repo (or your fork). Render reads `render.yaml`.
 3. Render shows the `bakeguard` web service. Before creating:
-   - Set **`BAKEGUARD_ADMIN_PASS`** to a strong password (the repo's placeholder is just a placeholder).
+   - The bootstrap login is **`hope2027`** if no environment value is set. Replace `BAKEGUARD_ADMIN_PASS` with a unique strong password before production.
    - Leave **`WA_APP_SECRET`** blank for now — you'll add it in step 4.
-4. Click **Apply**. Render runs `npm install` (installs `better-sqlite3`) and starts
+4. Click **Apply**. Render runs `npm ci` from `package-lock.json` (installs `better-sqlite3`) and starts
    `node server.js`. The health check hits `/ping`.
 5. Open the service URL. You should see the dashboard login. Log in with the admin password.
 
@@ -107,13 +107,13 @@ number** (step 2 → add the real number, get its Phone Number ID + a fresh perm
 | Messages from a manager are rejected | That phone number isn't in the Manager phones list in `/admin`. |
 | No immediate CEO alert | CEO phone not set, or "Push CEO alerts immediately" is off, or the event wasn't `critical` (only critical events push in real time; minor/warn show at 10 PM). |
 | DB empty in `/admin` SQL panel | Restart the service once; boot populates SQLite from the current state. |
-| `npm install` fails on deploy | Render's Node build image includes the tools to fetch the `better-sqlite3` prebuilt binary; ensure the service uses a current Node (>=18). |
+| `npm ci` fails on deploy | Use the pinned Node 22 runtime (`package.json` requires `>=22 <23`); `better-sqlite3@11.10.0` is not compatible with Render's Node 26 default. |
 
 ## Environment variables (all optional except recommended for prod)
 
 | Var | Purpose |
 |---|---|
-| `BAKEGUARD_ADMIN_PASS` | Dashboard/admin password (random if unset). **Set in prod.** |
+| `BAKEGUARD_ADMIN_PASS` | Shared Dashboard/CEO/admin password (`hope2027` if unset); replace with a unique strong secret in prod. |
 | `WA_APP_SECRET` | Meta App Secret — **required** for webhook signature verification. |
 | `WA_TOKEN` | Permanent WhatsApp token (or set in `/admin`). |
 | `WA_PHONE_NUMBER_ID` | WhatsApp Phone Number ID (or set in `/admin`). |
