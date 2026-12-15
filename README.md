@@ -4,6 +4,12 @@ A complete operations system for **HOPE Special Bread** (Mampong · Nkoranza · 
 
 **Built with Node.js + one native dependency (`better-sqlite3` for the SQL store).** Run `npm install` once, then `node server.js`.
 
+## 🆕 What's new in v1.2.2 — WhatsApp team routing
+
+- **Multiple Mampong managers:** both configured MAM manager numbers receive site nudges/critical alerts and are accepted as inbound report senders.
+- **Driver/sales WhatsApp sender:** a driver phone can be mapped to a driver code, truck, and site. Messages from that number are recognized automatically, and site-only reports inherit the sender's site when the message omits it.
+- **Persistent-store migration:** the Mampong roster is applied once on the next app load, including existing SQLite-backed Render deployments; no database reset is needed.
+
 ## 🆕 What's new in v1.2.0 — "HOPE Bakery by Badu"
 
 - **Brand:** full **HOPE Bakery by Badu** identity in wine + orange + warm white across the dashboard, app, admin, CEO view and WhatsApp briefings.
@@ -199,7 +205,7 @@ Ambiguous numbers are **never guessed** — the robot asks which figure is which
 | Control | Behaviour |
 |---|---|
 | `WA_APP_SECRET` env | **Required** for `POST /webhook`. Every payload is verified with `X-Hub-Signature-256` = HMAC-SHA256(raw body, secret), compared in constant time. No secret → `403 webhook disabled` — the webhook cannot be abused to inject fake data. |
-| Sender allow-list | Only digits-normalised numbers configured in **/admin → WhatsApp** (CEO + MAM/NKZ/TCH managers) are processed. Unknown numbers are logged (`webhook-reject`) and answered with a refusal. **No numbers configured = every sender rejected.** |
+| Sender allow-list | Only digits-normalised numbers configured in **/admin → WhatsApp** (CEO + per-site manager phones + mapped driver/sales senders) are processed. Unknown numbers are logged (`webhook-reject`) and answered with a refusal. **No numbers configured = every sender rejected.** |
 | `WA_VERIFY_TOKEN` env (or /admin field) | Used for the Meta GET handshake. **No built-in default** — if unset, the handshake is refused, so the webhook URL can't be "verified" by a stranger. |
 | Rate limit | 20 requests/min per IP on `/webhook`. |
 

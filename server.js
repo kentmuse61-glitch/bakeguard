@@ -10,6 +10,14 @@ const { ingest, computeSummary, runDataGapNudge } = require('./lib/rules');
 const { briefingText, weeklyReview, monthlyReview, yearlyReview } = require('./lib/reporter');
 const { seedDemo } = require('./lib/seed');
 const { radarAdvice } = require('./lib/market');
+const {
+  normalizePhone,
+  phoneList,
+  normalizeManagerMap,
+  normalizeDriverSenders,
+  allAllowedNumbers,
+  driverSenderFor,
+} = require('./lib/whatsapp');
 const db = require('./lib/db');
 
 const PORT = process.env.PORT || 3000;
@@ -150,14 +158,29 @@ function waCreds(state) {
     token: wa.token || process.env.WA_TOKEN || '',
   };
 }
+function withDriverIdentity(text, driver, knownDrivers = []) {
+  const body = String(text || '').trim();
+  const code = String(driver || '').trim().toUpperCase();
+  if (!body || !code) return body;
+  const tokens = new Set(body.toUpperCase().split(/[^A-Z0-9]+/));
+  if ([code, ...knownDrivers.map(d => String(d || '').toUpperCase())].some(d => tokens.has(d))) return body;
+  if (/^TRIP\b/i.test(body)) {
+    const rest = body.replace(/^TRIP\b/i, '').trim();
+    // Strict command form: TRIP <driver> <dispatched> ...
+    if (/^[A-Za-z0-9]+\s+\d+/.test(rest)) return body;
+    return `TRIP ${code}${rest ? ' ' + rest : ''}`;
+  }
+  return `${code} ${body}`;
+}
 async function sendWhatsApp(state, to, text) {
   const { pnid, token } = waCreds(state);
-  if (!pnid || !token || !to) return { ok: false, reason: 'not configured' };
+  const recipient = normalizePhone(to);
+  if (!pnid || !token || !recipient) return { ok: false, reason: 'not configured' };
   try {
     const resp = await fetch(`https://graph.facebook.com/v19.0/${pnid}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: text } }),
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: recipient, type: 'text', text: { body: text } }),
     });
     const j = await resp.json().catch(() => ({}));
     return { ok: resp.ok, status: resp.status, error: j.error && j.error.message };
@@ -205,9 +228,10 @@ async function pushImmediateAlerts(state, result) {
   const managers = wa.managers || {};
   if (wa.immediateManagerAlerts !== false) {
     for (const e of flagged) {
-      if (e.site && managers[e.site]) {
-        const r = await sendWhatsApp(state, managers[e.site], text);
-        sent.push({ to: 'Manager ' + e.site, number: managers[e.site], ok: !!r.ok, error: r.error || r.reason });
+      if (!e.site) continue;
+      for (const phone of phoneList(managers[e.site])) {
+        const r = await sendWhatsApp(state, phone, text);
+        sent.push({ to: 'Manager ' + e.site, number: phone, ok: !!r.ok, error: r.error || r.reason });
       }
     }
   }
@@ -235,11 +259,12 @@ async function runNudgeCheck() {
   const state = load();
   const events = runDataGapNudge(state);
   for (const ev of events) {
-    const phone = (state.config.whatsapp.managers || {})[ev.site];
-    if (phone) {
-      const r = await sendWhatsApp(state, phone, ev.text);
+    const phones = phoneList((state.config.whatsapp.managers || {})[ev.site]);
+    if (phones.length) {
+      const results = [];
+      for (const phone of phones) results.push(await sendWhatsApp(state, phone, ev.text));
       const n = state.nudges.filter(x => x.site === ev.site).pop();
-      if (n) n.delivered = !!r.ok;
+      if (n) n.delivered = results.some(r => !!r.ok);
     }
   }
   if (events.length) {
@@ -460,13 +485,21 @@ const server = http.createServer(async (req, res) => {
             const v = body.whatsapp[k];
             state.config.whatsapp[k] = (k === 'immediateAlerts' || k === 'immediateManagerAlerts')
               ? (v === true || v === 'true' || v === 'on' || v === 1)
-              : String(v).trim();
+              : k === 'ceo' ? normalizePhone(v) : String(v).trim();
           }
         }
         if (body.whatsapp.managers) {
-          for (const k of ['MAM', 'NKZ', 'TCH']) {
-            state.config.whatsapp.managers[k] = String(body.whatsapp.managers[k] || '').trim();
-          }
+          state.config.whatsapp.managers = normalizeManagerMap(
+            body.whatsapp.managers,
+            state.config.whatsapp.managers || {},
+          );
+        }
+        if (Array.isArray(body.whatsapp.driverSenders)) {
+          const driverSenders = normalizeDriverSenders(body.whatsapp.driverSenders)
+            .filter(row => state.params.sites[row.site]);
+          state.config.whatsapp.driverSenders = driverSenders;
+          state.params.drivers = state.params.drivers || {};
+          for (const row of driverSenders) state.params.drivers[row.driver] = row.site;
         }
       }
       save(state);
@@ -533,21 +566,25 @@ const server = http.createServer(async (req, res) => {
       if (!sigOK) { console.log(`[security] webhook rejected: bad signature from ${clientIP(req)}`); return sendJSON(res, 403, { error: 'invalid webhook signature' }); }
       let payload;
       try { payload = JSON.parse(raw || '{}'); } catch (e) { return sendJSON(res, 400, { error: 'bad json' }); }
-      // 2) sender allow-list: only configured numbers (managers + CEO) are processed
-      const allowed = new Set([wa.ceo, wa.managers && wa.managers.MAM, wa.managers && wa.managers.NKZ, wa.managers && wa.managers.TCH].map(x => String(x || '').replace(/[^0-9]/g, '')).filter(x => x.length >= 9));
+      // 2) sender allow-list: CEO, all per-site managers, and mapped driver phones.
+      const allowed = allAllowedNumbers(wa);
       const replies = [];
       for (const entry of payload.entry || []) {
         for (const change of (entry.changes || [])) {
           const value = change.value || {};
           for (const msg of value.messages || []) {
             if (msg.type !== 'text' || !msg.text || !msg.text.body) continue;
-            const from = String(msg.from || '').replace(/[^0-9]/g, '');
+            const from = normalizePhone(msg.from || '');
             if (!allowed.has(from)) {
               state.log.push({ ts: new Date().toISOString(), kind: 'webhook-reject', from: msg.from || '?', text: String(msg.text.body).slice(0, 120) });
-              replies.push({ to: msg.from, text: '⛔ Unrecognised number. This line is reserved for HOPE Special Bread managers.' });
+              replies.push({ to: msg.from, text: '⛔ Unrecognised number. This line is reserved for HOPE Special Bread managers and registered drivers.' });
               continue;
             }
-            const result = ingest(state, { from: 'WhatsApp ' + (msg.from || '?'), text: msg.text.body });
+            const driverSender = driverSenderFor(wa, from);
+            const messageText = driverSender
+              ? withDriverIdentity(msg.text.body, driverSender.driver, Object.keys(state.params.drivers || {}))
+              : msg.text.body;
+            const result = ingest(state, { from: 'WhatsApp ' + (msg.from || '?'), text: messageText });
             await pushImmediateAlerts(state, result);
             replies.push({ to: msg.from, text: result.reply });
           }

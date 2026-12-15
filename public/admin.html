@@ -62,12 +62,26 @@ async function refresh() {
 
 const pf = (c, x, f) => `<label class="field">${esc(f.label)}<input type="${f.type}" ${f.step ? `step="${f.step}"` : ''} ${f.ph ? `placeholder="${f.ph}"` : ''} id="pf-${c}-${f.k}" value="${esc(x[f.k] == null ? '' : x[f.k])}"></label>`;
 const pfnet = (n, f) => `<label class="field">${esc(f.label)}<input type="${f.type}" ${f.step ? `step="${f.step}"` : ''} ${f.ph ? `placeholder="${f.ph}"` : ''} id="pf-net-${f.k}" value="${esc(n[f.k] == null ? '' : n[f.k])}"></label>`;
+const waDriverRow = (d = {}, sites = {}) => {
+  const currentSite = sites[d.site] ? d.site : Object.keys(sites)[0];
+  return `<div class="wa-driver-row" style="border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end">
+    <label class="field">Phone<input type="text" data-wa-field="phone" value="${esc(d.phone || '')}" placeholder="024… or +233…"></label>
+    <label class="field">Driver code<input type="text" data-wa-field="driver" value="${esc(d.driver || '')}" placeholder="e.g. 0037"></label>
+    <label class="field">Site<select data-wa-field="site">${Object.keys(sites).map(c => `<option value="${esc(c)}" ${c === currentSite ? 'selected' : ''}>${esc(c)} — ${esc(sites[c].name)}</option>`).join('')}</select></label>
+    <label class="field">Truck<input type="text" data-wa-field="truck" value="${esc(d.truck || '')}" placeholder="Truck 1"></label>
+    <label class="field">Name / role<input type="text" data-wa-field="name" value="${esc(d.name || '')}" placeholder="Driver/Sales"></label>
+    <button type="button" class="wa-driver-remove">Remove</button>
+  </div>`;
+};
 
 function render() {
   const sites = S.params.sites, net = S.params.network || {};
   const driverCodes = [...new Set((S.trips || []).map(t => t.driver))].sort();
   const driverRows = driverCodes.length ? driverCodes.map(drv => `<tr><td>${esc(drv)}</td><td><select data-driver="${esc(drv)}"><option value="">unmapped (network price)</option>${Object.keys(sites).map(c => `<option value="${c}" ${(S.params.drivers || {})[drv] === c ? 'selected' : ''}>${c} — ${esc(sites[c].name)}</option>`).join('')}</select></td></tr>`).join('') : '<tr><td colspan="2" class="muted">No drivers in history yet.</td></tr>';
   const wa = S.config.whatsapp, mgr = wa.managers || {}, origin = location.origin;
+  const managerText = value => Array.isArray(value) ? value.join(', ') : String(value || '');
+  const waDriverSenders = Array.isArray(wa.driverSenders) ? wa.driverSenders : [];
+  const waDriverRows = waDriverSenders.map(d => waDriverRow(d, sites)).join('');
   const last = PL.length ? PL[0] : null;
 
   $('#view').innerHTML = `
@@ -121,9 +135,14 @@ function render() {
       <label class="field">Verify token<input type="text" id="wa-vt" value="${esc(wa.verify_token)}"></label>
     </div>
     <div class="grid3" style="margin-top:10px">
-      <label class="field">Manager MAM phone (9 PM nudges)<input type="text" id="wa-m-mam" value="${esc(mgr.MAM || '')}" placeholder="+233…"></label>
-      <label class="field">Manager NKZ phone (9 PM nudges)<input type="text" id="wa-m-nkz" value="${esc(mgr.NKZ || '')}" placeholder="+233…"></label>
-      <label class="field">Manager TCH phone (9 PM nudges)<input type="text" id="wa-m-tch" value="${esc(mgr.TCH || '')}" placeholder="+233…"></label>
+      <label class="field">MAM manager phones (comma-separated)<input type="text" id="wa-m-mam" value="${esc(managerText(mgr.MAM))}" placeholder="+233… , +233…"></label>
+      <label class="field">NKZ manager phones (comma-separated)<input type="text" id="wa-m-nkz" value="${esc(managerText(mgr.NKZ))}" placeholder="+233…"></label>
+      <label class="field">TCH manager phones (comma-separated)<input type="text" id="wa-m-tch" value="${esc(managerText(mgr.TCH))}" placeholder="+233…"></label>
+    </div>
+    <div style="margin-top:14px">
+      <div class="small" style="margin-bottom:8px"><b>Driver / sales sender numbers.</b> Their WhatsApp reports are tagged with the driver code and mapped to the selected site; managers receive site nudges/alerts.</div>
+      <div id="wa-driver-rows" style="display:grid;gap:8px">${waDriverRows}</div>
+      <button type="button" id="wa-driver-add" style="margin-top:8px">+ Add driver / sales sender</button>
     </div>
     <div class="row" style="margin-top:12px;gap:18px;align-items:flex-start;flex-wrap:wrap">
       <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="wa-imm" ${wa.immediateAlerts !== false ? 'checked' : ''}> Push CEO alerts immediately when a flagged event is reported</label>
@@ -206,10 +225,26 @@ function render() {
     await api('/api/config', { drivers });
     await refresh(); flash('Driver mapping saved');
   };
+  $('#wa-driver-add').onclick = () => {
+    $('#wa-driver-rows').insertAdjacentHTML('beforeend', waDriverRow({ site: 'MAM', role: 'driver-sales' }, S.params.sites));
+  };
+  $('#wa-driver-rows').onclick = e => {
+    const remove = e.target.closest('.wa-driver-remove');
+    if (remove) remove.closest('.wa-driver-row').remove();
+  };
   $('#save-wa').onclick = async () => {
+    const driverSenders = $$('.wa-driver-row').map(row => ({
+      phone: row.querySelector('[data-wa-field="phone"]').value,
+      driver: row.querySelector('[data-wa-field="driver"]').value,
+      site: row.querySelector('[data-wa-field="site"]').value,
+      truck: row.querySelector('[data-wa-field="truck"]').value,
+      name: row.querySelector('[data-wa-field="name"]').value,
+      role: 'driver-sales',
+    })).filter(d => d.phone.trim() || d.driver.trim());
     const waBody = {
       phone_number_id: $('#wa-pn').value, verify_token: $('#wa-vt').value,
       ceo: $('#wa-ceo').value, managers: { MAM: $('#wa-m-mam').value, NKZ: $('#wa-m-nkz').value, TCH: $('#wa-m-tch').value },
+      driverSenders,
       immediateAlerts: $('#wa-imm').checked, immediateManagerAlerts: $('#wa-immmgr').checked,
     };
     const newTok = $('#wa-token').value.trim();

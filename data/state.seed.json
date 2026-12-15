@@ -12,7 +12,8 @@
       "KSI": "MAM",
       "KAN": "MAM",
       "AKU": "NKZ",
-      "TET": "TCH"
+      "TET": "TCH",
+      "0037": "MAM"
     },
     "ingredients": [
       { "key": "flour", "name": "Flour", "unit": "bags", "reorder": 20, "critical": 10, "pricePerUnit": null },
@@ -80,10 +81,17 @@
       "phone_number_id": "",
       "token": "",
       "verify_token": "",
-      "managers": {},
-      "ceo": "",
+      "managers": {
+        "MAM": ["233241824584", "233599055110"],
+        "NKZ": [],
+        "TCH": []
+      },
+      "ceo": "233244248659",
       "immediateAlerts": true,
-      "immediateManagerAlerts": true
+      "immediateManagerAlerts": true,
+      "driverSenders": [
+        { "phone": "233247590037", "driver": "0037", "site": "MAM", "name": "Driver/Sales", "role": "driver-sales", "truck": "Truck 1" }
+      ]
     }
   }
 }
