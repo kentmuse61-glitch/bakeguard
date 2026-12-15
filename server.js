@@ -94,14 +94,14 @@ function adminAuthed(req, url) {
 function sendLogin(res, title = 'Admin', target = '/admin') {
   const sub = title === 'Admin' ? 'Engineer area. Enter the admin password to continue.' : 'Protected area. Enter the password to continue.';
   const nonce = crypto.randomBytes(16).toString('base64');
-  const page = `<!doctype html><html><head><meta charset="utf-8"><title>${title} — BakeGuard</title>
-<style>body{background:#0b1118;color:#e8edf4;font:15px system-ui;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
-form{background:#141d28;border:1px solid #2a3a4c;border-radius:12px;padding:26px 28px;width:300px}
-h2{margin:0 0 6px;font-size:18px}p{color:#8fa1b3;font-size:12px;margin:0 0 16px}
-input{width:100%;box-sizing:border-box;background:#0b1118;border:1px solid #2a3a4c;border-radius:8px;color:#e8edf4;padding:10px 12px;font-size:15px}
-button{width:100%;margin-top:12px;background:#1d6fb8;border:none;border-radius:8px;color:#fff;padding:10px;font-size:15px;cursor:pointer}</style></head>
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>${title} — HOPE Bakery by Badu</title>
+<style>body{background:#1a0711;color:#fceef3;font:15px system-ui;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+form{background:#2a0c1b;border:1px solid #46203a;border-radius:12px;padding:26px 28px;width:300px}
+h2{margin:0 0 6px;font-size:18px}p{color:#cf9bb3;font-size:12px;margin:0 0 16px}
+input{width:100%;box-sizing:border-box;background:#1a0711;border:1px solid #46203a;border-radius:8px;color:#fceef3;padding:10px 12px;font-size:15px}
+button{width:100%;margin-top:12px;background:#b8531e;border:none;border-radius:8px;color:#fff;padding:10px;font-size:15px;cursor:pointer}</style></head>
 <body><form id="login-form">
-<h2>🛡️ BakeGuard — ${title}</h2><p>${sub}</p>
+<h2>🍞 HOPE Bakery by Badu — ${title}</h2><p>${sub}</p>
 <input name="p" type="password" placeholder="Password" autofocus>
 <button type="submit">Unlock</button></form>
 <script nonce="${nonce}">document.getElementById('login-form').addEventListener('submit', function (e) { e.preventDefault(); location = '${target}' + '?pass=' + encodeURIComponent(this.p.value); });<\/script></body></html>`;
@@ -347,6 +347,7 @@ const server = http.createServer(async (req, res) => {
       if (config.whatsapp && config.whatsapp.token) config.whatsapp.token = '•••set•••';
       return sendJSON(res, 200, {
         params: state.params, config,
+        stock: state.stock,
         production: state.production.slice(-120),
         trips: state.trips.slice(-120),
         creditRefusals: state.creditRefusals.slice(-50),
@@ -412,6 +413,19 @@ const server = http.createServer(async (req, res) => {
           if (site && state.params.sites[site]) state.params.drivers[drv] = site;
           else delete state.params.drivers[drv];
         }
+      }
+      if (Array.isArray(body.ingredients)) {
+        // Ingredient definitions (restock alerts). Replaces the list wholesale.
+        state.params.ingredients = body.ingredients
+          .map(i => ({
+            key: String(i.key || '').trim().toLowerCase(),
+            name: String(i.name || i.key || '').trim(),
+            unit: String(i.unit || 'units').trim(),
+            reorder: Number(i.reorder) || 0,
+            critical: Number(i.critical) || 0,
+            pricePerUnit: i.pricePerUnit != null ? Number(i.pricePerUnit) : null,
+          }))
+          .filter(i => i.key);
       }
       if (body.sites) {
         const numKeys = ['yield', 'batch', 'session', 'price', 'reorder', 'coverTarget', 'varMinor', 'varCrit', 'driverGap'];
@@ -569,6 +583,6 @@ try {
 } catch (e) { console.warn('state seed bootstrap skipped:', e.message); }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`BakeGuard (HOPE Special Bread) listening on http://0.0.0.0:${PORT}`);
+  console.log(`HOPE Bakery by Badu (HOPE Special Bread) listening on http://0.0.0.0:${PORT}`);
   console.log(`WhatsApp webhook: https://<your-host>/webhook`);
 });

@@ -26,15 +26,16 @@ const SAMPLES = [
   'stock is 30 bags at Nkoranza',
   'KAN loaded 1000, cash 800, credit 200',
   'Adu kiosk owes 300',
-  'price is 1.50',
+  'price is 8',
   'PROD MAM 80 S1-4000 S2-3800',
   'TRIP KSI 1000 CASH-800 CR-200 T1',
   'REMITTED KSI 3300',
   'REFUSED-CREDIT ADU KIOSK',
   'STOCK TCH 12',
+  'STOCK TCH SUGAR 5',
   'KIOSK ADU KIOSK PAID-150',
   'REASON MAM S2 scale recalibrated',
-  'PRICE 1.50',
+  'PRICE 8',
 ];
 
 async function api(path, body) {
@@ -59,7 +60,7 @@ function render() {
   $('#wa').classList.toggle('on', !!on);
   renderChat();
   const view = $('#view');
-  const fns = { dash: rDash, prod: rProd, drivers: rDrivers, debt: rDebt, stock: rStock, radar: rRadar, brief: rBrief, reports: rReports, log: rLog };
+  const fns = { dash: rDash, prod: rProd, drivers: rDrivers, debt: rDebt, stock: rStock, map: rMap, radar: rRadar, brief: rBrief, reports: rReports, log: rLog };
   view.innerHTML = (fns[tab] || rDash)();
   bindView();
 }
@@ -263,25 +264,108 @@ function rRadar() {
 // ---------------------------------------------------------------- stock
 function rStock() {
   const s = S.summary;
-  const rows = Object.keys(S.params.sites).map(code => {
-    const site = s.sites[code];
-    const cfg = S.params.sites[code];
-    const usage = S.summary.date; // avg usage shown via cover
+  const ings = S.params.ingredients || [];
+  const stock = S.stock || {};
+  const flourRows = Object.keys(S.params.sites).map(code => {
+    const site = s.sites[code], cfg = S.params.sites[code];
     return `<tr><td>${esc(cfg.name)}</td><td class="num">${site.stock == null ? '?' : site.stock}</td><td class="num">${site.cover != null ? site.cover.toFixed(1) + ' days' : '—'}</td>
       <td>${site.stock != null && site.stock < 20 ? '🚨 &lt; 20 bags' : site.cover != null && site.cover < 3 ? '🚨 &lt; 3 days cover' : '<span class="bdg ok">safe</span>'}</td>
       <td>${site.low ? esc((s.alerts.find(a => a.type === 'stock' && a.site === code && a.date === s.date) || { body: 'Reorder draft in Stock tab.' }).body).replace(/\n/g, '<br>') : '<span class="muted">no action</span>'}</td></tr>`;
+  }).join('');
+  const others = ings.filter(i => i.key !== 'flour');
+  const otherHead = others.map(i => `<th>${esc(i.name)}</th>`).join('');
+  const otherRows = Object.keys(S.params.sites).map(code => {
+    const cfg = S.params.sites[code];
+    const cells = others.map(i => {
+      const q = stock[i.key] && stock[i.key][code] ? stock[i.key][code].qty : null;
+      if (q == null) return `<td class="num muted">—</td>`;
+      const level = (i.critical != null && q <= i.critical) ? 'c' : (q <= (i.reorder != null ? i.reorder : Infinity) ? 'w' : '');
+      const cls = level === 'c' ? 'bdg c' : level === 'w' ? 'bdg w' : 'bdg ok';
+      return `<td class="num"><span class="${cls}">${fmt(q)} ${esc(i.unit)}</span></td>`;
+    }).join('');
+    return `<tr><td>${esc(cfg.name)}</td>${cells}</tr>`;
   }).join('');
   return `
   <h2>Flour stock & procurement</h2>
   <div class="card"><table>
     <tr><th>Site</th><th class="num">Stock (bags)</th><th class="num">Days of cover</th><th>Trigger</th><th>Reorder draft</th></tr>
-    ${rows}
+    ${flourRows}
   </table></div>
-  <div class="small" style="margin-top:8px">Procurement rule: reorder fires when a site drops <b>below 20 bags OR below 3 days of cover</b> (whichever first). Days of cover = stock ÷ 7-day average daily usage. Update with: <code>STOCK MAM 15</code></div>`;
+  <div class="small" style="margin-top:8px">Procurement rule: reorder fires when a site drops <b>below 20 bags OR below 3 days of cover</b>. Days of cover = stock ÷ 7-day average daily usage. Update with: <code>STOCK MAM 15</code></div>
+
+  <h2>Ingredient inventory (restock alerts)</h2>
+  <div class="card"><table>
+    <tr><th>Site</th>${otherHead}</tr>
+    ${otherRows}
+  </table></div>
+  <div class="small" style="margin-top:8px">Every ingredient has a reorder level. Below it → ⚠️ added to the CEO restock list; at/under the critical level → 🚨 pushed to the CEO immediately. Update with e.g. <code>STOCK TCH SUGAR 5</code>. Edit levels in Admin → Ingredients.</div>`;
 }
 
 
-// --------------------------------------------------------------- brief
+// ------------------------------------------------------------ supply map
+function rMap() {
+  const s = S.summary;
+  const POS = { MAM: { x: 215, y: 205 }, NKZ: { x: 166, y: 150 }, TCH: { x: 210, y: 138 } };
+  const restBySite = code => (s.restock || []).filter(r => r.site === code);
+  const pinColor = code => {
+    const site = s.sites[code];
+    const rest = restBySite(code);
+    if (rest.some(r => r.level === 'critical')) return '#ff6a7d';
+    if (rest.some(r => r.level === 'low') || (site && site.low)) return '#f5b942';
+    return '#2fbf72';
+  };
+  const pins = Object.keys(S.params.sites).map(code => {
+    const p = POS[code]; if (!p) return '';
+    const site = s.sites[code], cfg = S.params.sites[code];
+    const col = pinColor(code);
+    const loaves = site.actual != null ? fmt(site.actual) : '—';
+    const crates = site.crates != null ? Number(site.crates).toFixed(1) : '—';
+    const poles = site.poles != null ? Number(site.poles).toFixed(2) : '—';
+    const rest = restBySite(code);
+    const badge = rest.length ? rest.map(r => (r.level === 'critical' ? '🚨' : '⚠️') + r.name).join(' ') : '✅ stock ok';
+    const bcol = rest.some(r => r.level === 'critical') ? '#ff6a7d' : rest.length ? '#f5b942' : '#2fbf72';
+    return `
+      <g transform="translate(${p.x},${p.y})">
+        <circle r="11" fill="${col}" stroke="#1a0711" stroke-width="2"/>
+        <circle r="4" fill="#1a0711"/>
+        <text x="0" y="-19" text-anchor="middle" font-size="12" fill="#fceef3" font-weight="700">${esc(cfg.name)}</text>
+        <text x="0" y="27" text-anchor="middle" font-size="10.5" fill="#cf9bb3">${loaves} loaves · ${crates} cr · ${poles} pole</text>
+        <text x="0" y="40" text-anchor="middle" font-size="9.5" fill="${bcol}">${esc(badge)}</text>
+      </g>`;
+  }).join('');
+
+  const net = `
+  <div class="cards">
+    <div class="card"><div class="lbl">Network loaves today</div><div class="val">${fmt(s.net.actual)}</div><div class="sub">≈ ${s.net.poles != null ? fmt(s.net.poles) : '?'} poles · ${s.net.crates != null ? fmt(s.net.crates) : '?'} crates</div></div>
+    <div class="card"><div class="lbl">Restock needed</div><div class="val">${(s.restock || []).filter(r => r.level === 'critical').length} 🚨 / ${(s.restock || []).length} ⚠️</div><div class="sub">critical / total below reorder</div></div>
+    <div class="card"><div class="lbl">Min flour cover</div><div class="val">${s.minCover != null ? s.minCover.toFixed(1) + 'd' : '—'}</div></div>
+  </div>`;
+
+  const svg = `
+  <svg viewBox="0 0 400 360" style="width:100%;max-width:560px;display:block;margin:0 auto">
+    <path d="M60 55 L340 48 L346 120 L300 150 L322 215 L298 300 L180 322 L120 300 L88 228 L66 150 Z" fill="#2a0c1b" stroke="#46203a" stroke-width="2"/>
+    <ellipse cx="215" cy="205" rx="72" ry="56" fill="#7a1230" fill-opacity="0.55" stroke="#e8722b" stroke-width="1.5"/>
+    <text x="215" y="208" text-anchor="middle" font-size="11" fill="#fceef3" opacity="0.85">ASHANTI</text>
+    <ellipse cx="188" cy="145" rx="62" ry="44" fill="#b0244f" fill-opacity="0.4" stroke="#e8722b" stroke-width="1.5"/>
+    <text x="188" y="148" text-anchor="middle" font-size="10" fill="#fceef3" opacity="0.85">BONO EAST</text>
+    ${pins}
+    <text x="60" y="345" font-size="10" fill="#cf9bb3">Schematic supply map — Ashanti &amp; Bono East · live from today's reports</text>
+  </svg>`;
+
+  const restock = (s.restock || []).length ? `
+  <h2>Restock alerts (CEO)</h2>
+  <div class="card"><table>
+    <tr><th>Ingredient</th><th>Site</th><th class="num">On hand</th><th class="num">Reorder</th><th>Level</th></tr>
+    ${(s.restock || []).map(r => `<tr><td>${esc(r.name)}</td><td>${esc(S.params.sites[r.site].name)}</td><td class="num">${fmt(r.qty)} ${esc(r.unit)}</td><td class="num">${fmt(r.reorder)} ${esc(r.unit)}</td><td>${r.level === 'critical' ? '<span class="bdg c">🚨 CRITICAL</span>' : '<span class="bdg w">⚠️ LOW</span>'}</td></tr>`).join('')}
+  </table></div>` : '<div class="muted">No restock alerts — all ingredients above reorder.</div>';
+
+  return `<h2>🗺️ Supply Map — HOPE Bakery by Badu</h2>${net}
+  <div class="card" style="background:#1a0711;border-color:#46203a">${svg}</div>
+  ${restock}
+  <div class="small" style="margin-top:8px">Updates live: <code>STOCK MAM SUGAR 5</code> sets an ingredient; below its reorder level it joins the restock list (critical items push to the CEO immediately). Mampong is in Ashanti; Nkoranza &amp; Techiman in Bono East.</div>`;
+}
+
+// ----------------------------------------------------------------- brief
 function rBrief() {
   return `
   <h2>10:00 PM Daily Ops Briefing</h2>

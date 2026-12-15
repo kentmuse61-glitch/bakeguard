@@ -1,7 +1,10 @@
 :root {
-  --bg: #0b1220; --panel: #111a2c; --panel2: #0e1626; --line: #1e2a44;
-  --text: #e8eefc; --muted: #8fa0bf; --green: #25d366; --green-dim: #128c4b;
-  --amber: #f5b942; --red: #ff5c6c; --blue: #5aa2ff;
+  /* HOPE Bakery by Badu — wine + orange + warm white palette */
+  --bg: #1a0711; --panel: #2a0c1b; --panel2: #210a15; --line: #46203a;
+  --text: #fceef3; --muted: #cf9bb3;
+  --green: #2fbf72; --green-dim: #1d7d49;
+  --amber: #f5b942; --amber-dim: #7a5a1d; --red: #ff6a7d; --red-dim: #7a2733; --blue: #e8722b; /* brand orange for links */
+  --wine: #7a1230; --wine-bright: #b0244f; --orange: #e8722b; --orange-dim: #b8531e;
 }
 * { box-sizing: border-box; }
 body {
@@ -11,12 +14,14 @@ body {
 }
 header {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 14px 22px; border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, #0d1526, #0b1220);
+  padding: 12px 22px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #2a0c1b, #1a0711);
   position: sticky; top: 0; z-index: 5;
 }
-.brand b { font-size: 18px; letter-spacing: .3px; }
-.brand .sub { color: var(--muted); font-size: 13px; margin-left: 8px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .logo { width: 30px; height: 30px; flex: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+.brand b { font-size: 18px; letter-spacing: .3px; color: var(--text); }
+.brand .sub { color: var(--muted); font-size: 13px; margin-left: 2px; }
 .head-right { display: flex; gap: 10px; align-items: center; }
 .pill {
   font-size: 12px; padding: 5px 12px; border-radius: 999px;
@@ -84,7 +89,8 @@ button, select, input {
 }
 button { cursor: pointer; }
 button:hover { border-color: #33456e; }
-button.primary { background: var(--green-dim); border-color: var(--green-dim); color: #eafff2; font-weight: 600; }
+button.primary { background: var(--orange-dim); border-color: var(--orange); color: #fff5ee; font-weight: 600; }
+button.primary:hover { background: var(--orange); border-color: var(--orange); color: #1a0711; }
 button.danger { background: #4a1a22; border-color: #7c2a37; color: #ffb3bc; }
 input[type=number], input[type=text] { min-width: 110px; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
@@ -133,6 +139,11 @@ code { background: var(--panel2); border: 1px solid var(--line); border-radius: 
 .ceo-card.warn .big { color: var(--amber); }
 .ceo-card.good { border-color: var(--green-dim); }
 .ceo-card.good .big { color: var(--green); }
+ul.rs { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 6px; }
+ul.rs li { font-size: 14px; padding: 6px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
+ul.rs li.crit { border-color: var(--red-dim); color: var(--red); }
+ul.rs li.warn { border-color: var(--amber-dim); color: var(--amber); }
+ul.rs li.ok { color: var(--green); }
 .ceo-strip { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
 .ceo-strip .chip { flex: 1 1 160px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px; }
 .ceo-strip .chip b { display: block; font-size: 19px; margin-top: 2px; }

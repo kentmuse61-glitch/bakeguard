@@ -1,7 +1,7 @@
 {
   "params": {
     "network": {
-      "price": 1.5,
+      "price": 8,
       "debtDays": 3,
       "debtEscalateDays": 7,
       "remGap": 0.5,
@@ -14,6 +14,14 @@
       "AKU": "NKZ",
       "TET": "TCH"
     },
+    "ingredients": [
+      { "key": "flour", "name": "Flour", "unit": "bags", "reorder": 20, "critical": 10, "pricePerUnit": null },
+      { "key": "sugar", "name": "Sugar", "unit": "kg", "reorder": 15, "critical": 6, "pricePerUnit": null },
+      { "key": "yeast", "name": "Yeast", "unit": "kg", "reorder": 5, "critical": 2, "pricePerUnit": null },
+      { "key": "salt", "name": "Salt", "unit": "kg", "reorder": 8, "critical": 3, "pricePerUnit": null },
+      { "key": "oil", "name": "Vegetable oil", "unit": "L", "reorder": 10, "critical": 4, "pricePerUnit": null },
+      { "key": "packaging", "name": "Packaging (crates)", "unit": "crates", "reorder": 30, "critical": 12, "pricePerUnit": null }
+    ],
     "sites": {
       "MAM": {
         "name": "Mampong",
@@ -21,7 +29,7 @@
         "yield": 144,
         "batch": 2,
         "session": 40,
-        "price": 1.6,
+        "price": 8,
         "reorder": 20,
         "coverTarget": 3,
         "varMinor": 2,
@@ -34,7 +42,7 @@
         "yield": 144,
         "batch": 2,
         "session": 20,
-        "price": 1.5,
+        "price": 8,
         "reorder": 20,
         "coverTarget": 3,
         "varMinor": 2,
@@ -47,7 +55,7 @@
         "yield": 144,
         "batch": 2,
         "session": 20,
-        "price": 1.5,
+        "price": 8,
         "reorder": 20,
         "coverTarget": 3,
         "varMinor": 2,

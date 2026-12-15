@@ -3,12 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin — BakeGuard</title>
+<title>Admin — HOPE Bakery by Badu</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header>
-  <div class="brand">🛡️ <b>BakeGuard</b><span class="sub">· Admin (engineer-only)</span></div>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HOPE Bakery">
+      <circle cx="16" cy="16" r="15" fill="#7a1230"/>
+      <circle cx="16" cy="16" r="15" fill="none" stroke="#e8722b" stroke-width="1.5"/>
+      <path d="M16 6.5c-3.2 2.4-4.8 6-4.8 10.2 0 3.4 1.6 6.3 4.8 8.8 3.2-2.5 4.8-5.4 4.8-8.8 0-4.2-1.6-7.8-4.8-10.2z" fill="#e8722b"/>
+      <path d="M16 9.5V23 M13 12.5h6 M12.5 16h7 M13 19.5h6" stroke="#1a0711" stroke-width="1.1" stroke-linecap="round" fill="none"/>
+    </svg>
+    <b>HOPE Bakery</b><span class="sub">· by Badu · Admin (engineer-only)</span>
+  </div>
   <div class="head-right"><a class="headerlink" href="/">← Dashboard</a><a class="headerlink" href="/ceo">👑 CEO</a></div>
 </header>
 <main id="view"><div class="muted" style="padding:18px 22px">Loading…</div></main>
@@ -130,6 +138,17 @@ function render() {
     <div class="small" style="margin-top:6px">🔒 Security: the token is stored <b>write-only</b> (never shown again — paste a new one to replace). Before connecting, set these <b>environment variables</b> in the Render dashboard (service → Environment): <code>WA_APP_SECRET</code> = your Meta <i>App Secret</i> (required — the webhook rejects all messages without it, and only <b>numbers configured above</b> are accepted), optionally <code>WA_VERIFY_TOKEN</code> instead of the field above.</div>
   </div>
 
+  <h2>Ingredients &amp; restock (CEO alerts)</h2>
+  <div class="card">
+    <div class="small" style="margin-bottom:8px">Each ingredient has a <b>reorder</b> level (⚠️ joins the CEO restock list) and a <b>critical</b> level (🚨 pushed to the CEO immediately when reported). Reports use: <code>STOCK MAM SUGAR 5</code>.</div>
+    <div id="ing-rows" class="grid3"></div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end">
+      <button id="ing-add">+ Add ingredient</button>
+      <button class="primary" id="ing-save">💾 Save ingredients</button>
+    </div>
+    <div class="small" style="margin-top:8px">Current stock on hand: <span id="ing-stock" class="muted">—</span></div>
+  </div>
+
   <h2>SQL database (SQLite · better-sqlite3)</h2>
   <div class="card" id="sql-card">
     <div class="small">Loading database stats…</div>
@@ -158,6 +177,7 @@ function render() {
 
   $('#site-sel').onchange = e => { curSite = e.target.value; render(); };
   if (DB) renderSqlCard();
+  renderIngredients();
 
   $('#save-params').onclick = async () => {
     const sitePatch = {};
@@ -199,6 +219,20 @@ function render() {
   };
   $('#seed').onclick = async () => { if (confirm('Seed 7 days of demo history? This replaces current history.')) { await api('/api/demo'); await refresh(); } };
   $('#reset').onclick = async () => { if (confirm('Reset ALL production, trips, debt, stock and log history? Parameters are kept. This cannot be undone.')) { await api('/api/reset'); await refresh(); } };
+  $('#ing-add').onclick = () => { INGS.push({ key: '', name: '', unit: 'units', reorder: 10, critical: 3, pricePerUnit: null }); renderIngredients(); };
+  $('#ing-save').onclick = async () => {
+    const ings = INGS.map((i, idx) => ({
+      key: (document.getElementById('ing-key-' + idx).value || '').trim().toLowerCase(),
+      name: (document.getElementById('ing-name-' + idx).value || '').trim(),
+      unit: (document.getElementById('ing-unit-' + idx).value || '').trim() || 'units',
+      reorder: Number(document.getElementById('ing-reorder-' + idx).value) || 0,
+      critical: Number(document.getElementById('ing-critical-' + idx).value) || 0,
+      pricePerUnit: (i.pricePerUnit != null) ? i.pricePerUnit : null,
+    })).filter(i => i.key && i.name);
+    await api('/api/config', { ingredients: ings });
+    await refresh(); flash('Ingredients saved');
+  };
+
 }
 
 function renderSqlCard() {
@@ -212,6 +246,34 @@ function renderSqlCard() {
   </div>
   <div class="small" style="margin-top:8px">Every inbound/outbound WhatsApp + dashboard message and every alert is mirrored into real SQL tables (<code>messages</code>, <code>alerts</code>) for robust, queryable history.</div>
   ${rows ? `<table style="margin-top:10px"><tr><th>When</th><th>From</th><th>Message</th></tr>${rows}</table>` : '<div class="muted" style="margin-top:8px">No messages yet.</div>'}`;
+}
+
+let INGS = [];
+function renderIngredients() {
+  INGS = (S.params.ingredients || []).map(i => ({ ...i }));
+  const wrap = document.getElementById('ing-rows');
+  if (!wrap) return;
+  wrap.innerHTML = INGS.map((i, idx) => `
+    <div class="card" style="padding:12px">
+      <div class="row" style="gap:6px">
+        <input id="ing-name-${idx}" value="${esc(i.name)}" placeholder="Name" style="min-width:0;flex:1">
+        <button data-del="${idx}" class="danger" style="padding:6px 10px">✕</button>
+      </div>
+      <label class="field" style="margin-top:6px">Key (command token)<input id="ing-key-${idx}" value="${esc(i.key)}" placeholder="e.g. sugar"></label>
+      <label class="field" style="margin-top:6px">Unit<input id="ing-unit-${idx}" value="${esc(i.unit)}" placeholder="kg"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+        <label class="field">Reorder<input id="ing-reorder-${idx}" type="number" value="${i.reorder == null ? '' : i.reorder}"></label>
+        <label class="field">Critical<input id="ing-critical-${idx}" type="number" value="${i.critical == null ? '' : i.critical}"></label>
+      </div>
+    </div>`).join('');
+  wrap.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { INGS.splice(+b.dataset.del, 1); renderIngredients(); });
+  const stock = S.stock || {};
+  const txt = (S.params.ingredients || []).map(i => {
+    const m = stock[i.key] || {};
+    const parts = Object.keys(S.params.sites).map(c => `${S.params.sites[c].name}: ${m[c] ? m[c].qty : '—'} ${i.unit}`).join(' · ');
+    return `${i.name} — ${parts}`;
+  }).join('  |  ');
+  const el = document.getElementById('ing-stock'); if (el) el.textContent = txt || 'no stock recorded';
 }
 
 function showConfirm(lines) {

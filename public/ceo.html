@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CEO View — HOPE Special Bread</title>
+<title>CEO View — HOPE Bakery by Badu</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="ceo">
-  <div class="kicker">👑 CEO View · HOPE Special Bread</div>
+  <div class="kicker">👑 CEO View · HOPE Bakery by Badu</div>
   <h1>Today in 3 numbers</h1>
   <div class="sub" id="date">loading…</div>
   <div id="cards"><div class="ceo-card"><div class="lbl">loading…</div></div></div>
@@ -98,7 +98,17 @@ async function render() {
   <div class="chip">💰 Kiosk debt<b>${ghs(s.debtTotal)} ${s.debtOverdue ? '· ' + s.debtOverdue + ' overdue' : ''}</b></div>
   <div class="chip">🌅 Tomorrow (forecast)<b>${s.forecast.production ? fmt(s.forecast.production) + ' loaves' : '—'} ${s.forecast.cashGhs ? '· ' + ghs(s.forecast.cashGhs) : ''}</b></div>`;
 
-  document.getElementById('cards').innerHTML = card1 + card2 + card3;
+  // ---------- CARD 4: INGREDIENT RESTOCK ----------\n  const rs = (s.restock || []).filter(r => r.level !== 'ok');
+  const rsItems = rs.length ? rs.map(r => `<li class="${r.level === 'critical' ? 'crit' : 'warn'}">${r.level === 'critical' ? '🚨' : '⚠️'} ${esc(r.name)} @ ${esc(siteName(r.site))}: <b>${fmt(r.qty)} ${esc(r.unit)}</b></li>`).join('') : '<li class="ok">✅ All ingredients above reorder level</li>';
+  const card4 = `
+  <div class="ceo-card ${rs.some(r => r.level === 'critical') ? 'bad' : rs.length ? 'warn' : 'good'}">
+    <div class="lbl">🧂 Ingredient restock</div>
+    <div class="big">${rs.length ? rs.length + ' to reorder' : 'All stocked'}</div>
+    <ul class="rs">${rsItems}</ul>
+    <div class="note">Each item below its reorder level joins this list; at/under critical it is flagged 🚨 and pushed to you immediately. Update via STOCK &lt;site&gt; &lt;ingredient&gt; &lt;qty&gt;.</div>
+  </div>`;
+
+  document.getElementById('cards').innerHTML = card1 + card2 + card3 + card4;
   document.getElementById('strip').innerHTML = strip;
 }
 render().catch(e => document.getElementById('cards').innerHTML = '<div class="ceo-card bad"><div class="big">⚠️ ' + esc(e.message) + '</div><div class="note">Is the server running?</div></div>');
