@@ -162,8 +162,11 @@ function withDriverIdentity(text, driver, knownDrivers = []) {
   const body = String(text || '').trim();
   const code = String(driver || '').trim().toUpperCase();
   if (!body || !code) return body;
-  const tokens = new Set(body.toUpperCase().split(/[^A-Z0-9]+/));
-  if ([code, ...knownDrivers.map(d => String(d || '').toUpperCase())].some(d => tokens.has(d))) return body;
+  const normalizedBody = ' ' + body.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim() + ' ';
+  const candidates = [code, ...knownDrivers.map(d => String(d || '').toUpperCase())]
+    .map(d => String(d || '').replace(/[^A-Z0-9]+/g, ' ').trim())
+    .filter(Boolean);
+  if (candidates.some(d => normalizedBody.includes(' ' + d + ' '))) return body;
   if (/^TRIP\b/i.test(body)) {
     const rest = body.replace(/^TRIP\b/i, '').trim();
     // Strict command form: TRIP <driver> <dispatched> ...

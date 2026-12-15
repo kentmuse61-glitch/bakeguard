@@ -4,6 +4,11 @@ A complete operations system for **HOPE Special Bread** (Mampong · Nkoranza · 
 
 **Built with Node.js + one native dependency (`better-sqlite3` for the SQL store).** Run `npm install` once, then `node server.js`.
 
+## 🆕 What's new in v1.2.3 — Mampong Truck 2 driver
+
+- Added **Daa Akwesi** (`0208151675`) as a Mampong (MAM) driver/sales sender for **Truck 2**. His number is normalized to Ghana international format and his reports are tagged to the `DAA AKWESI` driver record.
+- An additive one-time migration applies the driver to existing persistent databases without resetting operational history.
+
 ## 🆕 What's new in v1.2.2 — WhatsApp team routing
 
 - **Multiple Mampong managers:** both configured MAM manager numbers receive site nudges/critical alerts and are accepted as inbound report senders.

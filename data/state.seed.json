@@ -13,7 +13,8 @@
       "KAN": "MAM",
       "AKU": "NKZ",
       "TET": "TCH",
-      "0037": "MAM"
+      "0037": "MAM",
+      "DAA AKWESI": "MAM"
     },
     "ingredients": [
       { "key": "flour", "name": "Flour", "unit": "bags", "reorder": 20, "critical": 10, "pricePerUnit": null },
@@ -90,7 +91,8 @@
       "immediateAlerts": true,
       "immediateManagerAlerts": true,
       "driverSenders": [
-        { "phone": "233247590037", "driver": "0037", "site": "MAM", "name": "Driver/Sales", "role": "driver-sales", "truck": "Truck 1" }
+        { "phone": "233247590037", "driver": "0037", "site": "MAM", "name": "Driver/Sales", "role": "driver-sales", "truck": "Truck 1" },
+        { "phone": "233208151675", "driver": "DAA AKWESI", "site": "MAM", "name": "Daa Akwesi", "role": "driver-sales", "truck": "Truck 2" }
       ]
     }
   }
