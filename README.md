@@ -4,6 +4,10 @@ A complete operations system for **HOPE Special Bread** (Mampong · Nkoranza · 
 
 **Built with Node.js + one native dependency (`better-sqlite3` for the SQL store).** Run `npm install` once, then `node server.js`.
 
+## 🆕 What's new in v1.2.6 — CEO view fix
+
+- Fixed a literal escaped newline that caused the ingredient-restock card's `rs` variable to be commented out. The CEO page now renders its restock card instead of showing `rs is not defined`.
+
 ## 🆕 What's new in v1.2.5 — first-login password
 
 - When `BAKEGUARD_ADMIN_PASS` is unset, the built-in bootstrap password is `hope2027`. This single password gates Dashboard, CEO, Admin, and protected APIs; set a unique secret in Render after first access.

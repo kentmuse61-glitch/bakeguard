@@ -98,7 +98,8 @@ async function render() {
   <div class="chip">💰 Kiosk debt<b>${ghs(s.debtTotal)} ${s.debtOverdue ? '· ' + s.debtOverdue + ' overdue' : ''}</b></div>
   <div class="chip">🌅 Tomorrow (forecast)<b>${s.forecast.production ? fmt(s.forecast.production) + ' loaves' : '—'} ${s.forecast.cashGhs ? '· ' + ghs(s.forecast.cashGhs) : ''}</b></div>`;
 
-  // ---------- CARD 4: INGREDIENT RESTOCK ----------\n  const rs = (s.restock || []).filter(r => r.level !== 'ok');
+  // ---------- CARD 4: INGREDIENT RESTOCK ----------
+  const rs = (s.restock || []).filter(r => r.level !== 'ok');
   const rsItems = rs.length ? rs.map(r => `<li class="${r.level === 'critical' ? 'crit' : 'warn'}">${r.level === 'critical' ? '🚨' : '⚠️'} ${esc(r.name)} @ ${esc(siteName(r.site))}: <b>${fmt(r.qty)} ${esc(r.unit)}</b></li>`).join('') : '<li class="ok">✅ All ingredients above reorder level</li>';
   const card4 = `
   <div class="ceo-card ${rs.some(r => r.level === 'critical') ? 'bad' : rs.length ? 'warn' : 'good'}">
